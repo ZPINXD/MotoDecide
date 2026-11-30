@@ -1,12 +1,11 @@
 /**
  * Stepper — Alur pengisian SPK Motor Bekas
- * activeStep: 1 (Kuesioner), 2 (Filter), 3 (Hasil)
+ * activeStep: 1 (Preferensi), 2 (Hasil Rekomendasi)
  */
 export default function Stepper({ activeStep = 1 }) {
   const steps = [
     { number: 1, title: 'Preferensi', desc: 'Kuesioner AHP' },
-    { number: 2, title: 'Filter Spesifikasi', desc: 'Budget & Kriteria' },
-    { number: 3, title: 'Hasil Rekomendasi', desc: 'Peringkat Motor' },
+    { number: 2, title: 'Hasil Rekomendasi', desc: 'Peringkat & Filter Motor' },
   ];
 
   return (

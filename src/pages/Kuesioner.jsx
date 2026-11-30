@@ -9,6 +9,7 @@ export default function Kuesioner() {
   const navigate = useNavigate();
   const sesiId = sessionStorage.getItem('sesi_id');
 
+  const [namaPengguna, setNamaPengguna] = useState(sessionStorage.getItem('nama_pengguna') || '');
   const [pertanyaan, setPertanyaan] = useState([]);
   const [currentIdx, setCurrentIdx] = useState(0);
   const [jawaban, setJawaban] = useState({});
@@ -60,18 +61,21 @@ export default function Kuesioner() {
     setSubmitting(true);
     setError(null);
     try {
+      const nama = namaPengguna.trim() || 'Pengguna';
+      sessionStorage.setItem('nama_pengguna', nama);
+
       const jawabanArr = pertanyaan.map((p) => ({
         pertanyaan_id: p.id,
         arah: jawaban[p.id].arah,
         tingkat: jawaban[p.id].tingkat,
       }));
 
-      const result = await kirimJawaban(sesiId, jawabanArr);
+      const result = await kirimJawaban(sesiId, jawabanArr, nama);
 
       if (result.status === 'konsisten') {
         sessionStorage.setItem('bobot', JSON.stringify(result.bobot));
         sessionStorage.setItem('cr', result.cr);
-        navigate('/filter');
+        navigate('/hasil');
       } else if (result.status === 'perlu_ulang') {
         setMode('ulang');
         const enriched = result.pasangan_bermasalah.map((p) => {
@@ -94,18 +98,21 @@ export default function Kuesioner() {
     setSubmitting(true);
     setError(null);
     try {
+      const nama = namaPengguna.trim() || 'Pengguna';
+      sessionStorage.setItem('nama_pengguna', nama);
+
       const jawabanArr = pasanganBermasalah.map((p) => ({
         pertanyaan_id: p.pertanyaan_id,
         arah: jawabanUlang[p.pertanyaan_id].arah,
         tingkat: jawabanUlang[p.pertanyaan_id].tingkat,
       }));
 
-      const result = await kirimJawaban(sesiId, jawabanArr);
+      const result = await kirimJawaban(sesiId, jawabanArr, nama);
 
       if (result.status === 'konsisten') {
         sessionStorage.setItem('bobot', JSON.stringify(result.bobot));
         sessionStorage.setItem('cr', result.cr);
-        navigate('/filter');
+        navigate('/hasil');
       } else if (result.status === 'perlu_ulang') {
         const enriched = result.pasangan_bermasalah.map((p) => {
           const q = pertanyaan.find((pt) => pt.id === p.pertanyaan_id);
@@ -129,7 +136,7 @@ export default function Kuesioner() {
       const result = await lanjutkanSesi(sesiId);
       sessionStorage.setItem('bobot', JSON.stringify(result.bobot));
       sessionStorage.setItem('cr', result.cr);
-      navigate('/filter');
+      navigate('/hasil');
     } catch (err) {
       setError(err.pesan || 'Gagal melanjutkan.');
     } finally {
@@ -167,34 +174,6 @@ export default function Kuesioner() {
     );
   }
 
-  // Mode: Pilihan kombinasi beragam setelah 2 putaran
-  if (mode === 'tidak_konsisten') {
-    return (
-      <div className="page">
-        <div className="container">
-          <Stepper activeStep={1} />
-          <div className="card" style={{ maxWidth: 640, margin: '0 auto', textAlign: 'center' }}>
-            <h2 className="page-judul" style={{ fontSize: 24, marginBottom: 12 }}>
-              Preferensi Anda Cukup Beragam
-            </h2>
-            <p style={{ marginBottom: 24, color: 'var(--teks-sekunder)', lineHeight: 1.6 }}>
-              Kombinasi prioritas yang Anda pilih memiliki variasi yang cukup luas.
-              Anda bisa langsung melanjutkan untuk melihat motor rekomendasi terbaik, atau mengulang kuesioner dari awal.
-            </p>
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button className="btn btn-primer" onClick={handleLanjutkan} disabled={submitting}>
-                Lanjutkan ke Filter Motor →
-              </button>
-              <button className="btn btn-sekunder" onClick={handleUlangi} disabled={submitting}>
-                ↺ Ulangi Kuesioner
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // Mode: Penyesuaian preferensi yang bertolak belakang
   if (mode === 'ulang') {
     const semuaTerisi = pasanganBermasalah.every((p) => jawabanUlang[p.pertanyaan_id]);
@@ -203,9 +182,11 @@ export default function Kuesioner() {
       <div className="page">
         <div className="container">
           <Stepper activeStep={1} />
-          <h1 className="page-judul">Penyesuaian Preferensi</h1>
+          <h1 className="page-judul">
+            Penyesuaian Preferensi ({pasanganBermasalah.length} Perbandingan Perlu Disesuaikan)
+          </h1>
           <p className="page-subjudul">
-            Ada beberapa prioritas yang tampaknya saling bertolak belakang. Silakan sesuaikan kembali agar rekomendasi motor lebih akurat sesuai kebutuhan Anda.
+            Sistem mendeteksi {pasanganBermasalah.length} perbandingan yang saling bertolak belakang. Silakan sesuaikan kembali pilihan Anda hingga seluruh perbandingan konsisten.
           </p>
 
           {error && <div className="pesan pesan-error" style={{ marginBottom: 16 }}>{error}</div>}
@@ -216,23 +197,23 @@ export default function Kuesioner() {
             onChange={(id, val) => setJawabanUlang({ ...jawabanUlang, [id]: val })}
           />
 
-          <div style={{ textAlign: 'center', marginTop: 24, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'center' }}>
+          <div style={{ textAlign: 'center', marginTop: 24, display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <button
               className="btn btn-primer btn-lg"
               disabled={!semuaTerisi || submitting}
               onClick={kirimUlang}
-              style={{ minWidth: 280 }}
+              style={{ minWidth: 260 }}
             >
-              {submitting ? '⏳ Memproses...' : '📤 Simpan & Cek Hasil'}
+              {submitting ? '⏳ Memeriksa...' : '📤 Simpan & Cek Konsistensi'}
             </button>
             <button
               type="button"
-              className="btn btn-sekunder"
+              className="btn btn-sekunder btn-lg"
               disabled={submitting}
-              onClick={handleLanjutkan}
-              style={{ minWidth: 280 }}
+              onClick={handleUlangi}
+              style={{ minWidth: 220 }}
             >
-              ⏩ Lewati Perbaikan & Langsung ke Filter Motor
+              ↺ Ulangi dari Awal
             </button>
           </div>
         </div>
@@ -253,6 +234,24 @@ export default function Kuesioner() {
 
         <h1 className="page-judul">Kuesioner Preferensi Motor</h1>
         <p className="page-subjudul">Pilih mana yang lebih Anda utamakan di antara dua kriteria berikut</p>
+
+        {/* INPUT NAMA PENGGUNA */}
+        <div className="card" style={{ marginBottom: 20, padding: '14px 20px', display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap', border: '1px solid var(--border)' }}>
+          <label style={{ fontWeight: 700, fontSize: 14, color: 'var(--primer)', whiteSpace: 'nowrap' }}>
+            👤 Nama Lengkap / Panggilan:
+          </label>
+          <input
+            type="text"
+            className="form-input"
+            value={namaPengguna}
+            onChange={(e) => {
+              setNamaPengguna(e.target.value);
+              sessionStorage.setItem('nama_pengguna', e.target.value);
+            }}
+            placeholder="Masukkan nama Anda (misal: Budi Santoso)"
+            style={{ flex: 1, minWidth: 220, padding: '8px 12px', borderRadius: 'var(--radius)', border: '1px solid var(--border)' }}
+          />
+        </div>
 
         <div className="progress">
           <div className="progress-bar">
@@ -287,7 +286,7 @@ export default function Kuesioner() {
               disabled={!semuaTerisi || submitting}
               onClick={kirim}
             >
-              {submitting ? '⏳ Menganalisis...' : '📤 Selesai & Lanjut ke Filter'}
+              {submitting ? '⏳ Menganalisis...' : '📤 Selesai & Lihat Rekomendasi Motor'}
             </button>
           ) : (
             <button className="btn btn-primer" onClick={lanjut} disabled={!sudahDipilih}>

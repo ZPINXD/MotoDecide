@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { buatSesi, getMetodologi } from '../api/client.js';
+import { buatSesi, getMetodologi, getRiwayatSesi } from '../api/client.js';
 import { useState, useEffect } from 'react';
 
 export default function Beranda() {
@@ -7,10 +7,15 @@ export default function Beranda() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [metodologiData, setMetodologiData] = useState(null);
+  const [riwayat, setRiwayat] = useState([]);
 
   useEffect(() => {
     getMetodologi()
       .then((data) => setMetodologiData(data))
+      .catch(() => {});
+
+    getRiwayatSesi()
+      .then((data) => setRiwayat(data.riwayat || []))
       .catch(() => {});
   }, []);
 
@@ -22,18 +27,44 @@ export default function Beranda() {
       sessionStorage.setItem('sesi_id', data.sesi_id);
       navigate('/kuesioner');
     } catch (err) {
-      setError(err.pesan || 'Gagal memulai sesi. Pastikan server backend sedang berjalan.');
+      setError(err.pesan || 'Gagal membuat sesi kuesioner. Pastikan server backend sedang berjalan.');
     } finally {
       setLoading(false);
     }
   };
+
+  const bukaRiwayat = (item, tujuan = '/hasil') => {
+    sessionStorage.setItem('sesi_id', item.id);
+    if (item.nama_pengguna) {
+      sessionStorage.setItem('nama_pengguna', item.nama_pengguna);
+    } else {
+      sessionStorage.removeItem('nama_pengguna');
+    }
+    navigate(tujuan);
+  };
+
+  const formatTanggal = (d) => {
+    try {
+      return new Date(d).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return d;
+    }
+  };
+
+  const formatTitik = (num) => new Intl.NumberFormat('id-ID').format(num || 0);
 
   return (
     <div className="page">
       <div className="container">
         {/* HERO SECTION */}
         <div className="hero">
-          <h1>Sistem Pendukung Keputusan<br />Pemilihan Motor Bekas</h1>
+          <h1>MotoDecide</h1>
           <p>
             Bingung memilih motor bekas yang pas untuk kebutuhan dan budget Anda?
             Sistem ini menggunakan metode <strong>AHP</strong> untuk memahami prioritas pribadi Anda dan <strong>Weighted Product (WP)</strong> untuk mencari rekomendasi motor paling cocok secara objektif.
@@ -43,17 +74,17 @@ export default function Beranda() {
             <div className="langkah-item card">
               <div className="langkah-nomor">1</div>
               <h3>Tentukan Prioritas</h3>
-              <p>Jawab perbandingan sederhana kriteria motor idaman Anda (harga, tahun, kondisi, dll).</p>
+              <p>Jawab perbandingan sederhana kriteria motor idaman Anda dengan metode AHP.</p>
             </div>
             <div className="langkah-item card">
               <div className="langkah-nomor">2</div>
-              <h3>Sesuaikan Budget</h3>
-              <p>Atur batas maksimal harga, jarak tempuh, atau kapasitas mesin sesuai kebutuhan Anda.</p>
+              <h3>Dapatkan Rekomendasi</h3>
+              <p>Lihat peringkat motor terbaik dengan filter budget instan berbasis Weighted Product.</p>
             </div>
             <div className="langkah-item card">
               <div className="langkah-nomor">3</div>
-              <h3>Dapatkan Rekomendasi</h3>
-              <p>Lihat peringkat motor bekas terbaik lengkap dengan persentase tingkat kecocokannya.</p>
+              <h3>Telusuri Perhitungan</h3>
+              <p>Transparansi penuh 8 tahap perhitungan matematis beserta simulasi analisis sensitivitas.</p>
             </div>
           </div>
 
@@ -71,6 +102,86 @@ export default function Beranda() {
             </button>
           </div>
         </div>
+
+        {/* SECTION RIWAYAT PENGISIAN TERAKHIR */}
+        {riwayat.length > 0 && (
+          <div style={{ marginTop: 48 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 10 }}>
+              <div>
+                <h2 className="page-judul" style={{ fontSize: 22, marginBottom: 4 }}>
+                  🕒 Riwayat Rekomendasi Terakhir
+                </h2>
+                <p className="page-subjudul" style={{ marginBottom: 0, fontSize: 14 }}>
+                  5 sesi pengguna terakhir yang telah selesai. Anda dapat langsung membuka hasilnya tanpa perlu mengisi kuesioner ulang.
+                </p>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              {riwayat.map((item, idx) => {
+                const isKonsisten = item.status === 'konsisten';
+                const crVal = item.cr != null ? Number(item.cr).toFixed(4) : '-';
+
+                return (
+                  <div
+                    key={item.id}
+                    className="card"
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 16,
+                      padding: '16px 20px',
+                    }}
+                  >
+                    <div style={{ flex: 1, minWidth: 240 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 4, flexWrap: 'wrap' }}>
+                        <span style={{ fontWeight: 800, fontSize: 16, color: 'var(--primer)' }}>
+                          👤 {item.nama_pengguna || `Pengguna #${idx + 1}`}
+                        </span>
+                        <span className={`badge ${isKonsisten ? 'badge-sukses' : 'badge-peringatan'}`} style={{ fontSize: 12 }}>
+                          {isKonsisten ? `Konsisten (CR: ${crVal})` : `Dilanjutkan (CR: ${crVal})`}
+                        </span>
+                        <span style={{ fontSize: 13, color: 'var(--teks-sekunder)' }}>
+                          • {formatTanggal(item.diperbarui_pada || item.dibuat_pada)}
+                        </span>
+                      </div>
+
+                      {item.top_motor_merek ? (
+                        <div style={{ fontSize: 14, color: 'var(--teks-sekunder)' }}>
+                          🏆 Rekomendasi Teratas: <strong style={{ color: 'var(--primer)' }}>{item.top_motor_merek} {item.top_motor_model} ({item.top_motor_tahun})</strong>
+                          <span style={{ marginLeft: 8, color: 'var(--aksen)', fontWeight: 700 }}>
+                            Rp {formatTitik(item.top_motor_harga)}
+                          </span>
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 13, color: 'var(--teks-sekunder)', fontStyle: 'italic' }}>
+                          Sesi preferensi tersimpan
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      <button
+                        onClick={() => bukaRiwayat(item, '/hasil')}
+                        className="btn btn-sm btn-primer"
+                      >
+                        Lihat Hasil ↗
+                      </button>
+                      <button
+                        onClick={() => bukaRiwayat(item, '/tahapan')}
+                        className="btn btn-sm btn-sekunder"
+                      >
+                        Tahapan AHP-WP 📊
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* METODOLOGI & TRANSPARANSI SISTEM SECTION */}
         <div style={{ marginTop: 60 }}>

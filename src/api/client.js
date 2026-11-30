@@ -26,18 +26,25 @@ export function getPertanyaan() {
 }
 
 // Sesi
-export function buatSesi() {
-  return request('/sesi', { method: 'POST' });
+export function buatSesi(namaPengguna = null) {
+  return request('/sesi', {
+    method: 'POST',
+    body: JSON.stringify({ nama_pengguna: namaPengguna }),
+  });
+}
+
+export function getRiwayatSesi() {
+  return request('/sesi/riwayat');
 }
 
 export function getSesi(sesiId) {
   return request(`/sesi/${sesiId}`);
 }
 
-export function kirimJawaban(sesiId, jawaban) {
+export function kirimJawaban(sesiId, jawaban, namaPengguna = null) {
   return request(`/sesi/${sesiId}/jawaban`, {
     method: 'PUT',
-    body: JSON.stringify({ jawaban }),
+    body: JSON.stringify({ jawaban, nama_pengguna: namaPengguna }),
   });
 }
 
@@ -68,9 +75,27 @@ export function hitungPeringkat(sesiId, filter = {}) {
   });
 }
 
-// Metodologi
+// Metodologi & Tahapan Perhitungan
 export function getMetodologi(sesiId) {
   const qs = sesiId ? `?sesi_id=${sesiId}` : '';
   return request(`/metodologi${qs}`);
 }
+
+export function getTahapanPerhitungan(sesiId, filter = {}) {
+  const params = new URLSearchParams();
+  if (filter.harga_max) params.set('harga_max', filter.harga_max);
+  if (filter.tahun_min) params.set('tahun_min', filter.tahun_min);
+  if (filter.km_max) params.set('km_max', filter.km_max);
+  if (filter.cc_max) params.set('cc_max', filter.cc_max);
+  const qs = params.toString();
+  return request(`/sesi/${sesiId}/tahapan${qs ? '?' + qs : ''}`);
+}
+
+export function hitungSensitivitas(sesiId, data) {
+  return request(`/sesi/${sesiId}/sensitivitas`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
+}
+
 

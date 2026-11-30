@@ -8,6 +8,7 @@ import Stepper from '../components/Stepper.jsx';
 export default function Hasil() {
   const navigate = useNavigate();
   const sesiId = sessionStorage.getItem('sesi_id');
+  const namaPengguna = sessionStorage.getItem('nama_pengguna');
 
   const [hasil, setHasil] = useState([]);
   const [totalKandidat, setTotalKandidat] = useState(0);
@@ -15,6 +16,31 @@ export default function Hasil() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [viewMode, setViewMode] = useState('kartu'); // 'kartu' | 'tabel'
+
+  // Filter dropdown state
+  const [filter, setFilter] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem('filter') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  const handleFilterChange = (key, value) => {
+    const newFilter = { ...filter };
+    if (value) {
+      newFilter[key] = value;
+    } else {
+      delete newFilter[key];
+    }
+    setFilter(newFilter);
+    sessionStorage.setItem('filter', JSON.stringify(newFilter));
+  };
+
+  const handleResetFilter = () => {
+    setFilter({});
+    sessionStorage.removeItem('filter');
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -27,7 +53,6 @@ export default function Hasil() {
     const fetchPeringkat = async () => {
       setLoading(true);
       try {
-        const filter = JSON.parse(sessionStorage.getItem('filter') || '{}');
         const data = await hitungPeringkat(sesiId, { ...filter, jumlah });
 
         if (!isMounted) return;
@@ -78,7 +103,7 @@ export default function Hasil() {
     return () => {
       isMounted = false;
     };
-  }, [jumlah, sesiId, navigate]);
+  }, [jumlah, filter, sesiId, navigate]);
 
   const handleJumlahChange = (e) => {
     const val = parseInt(e.target.value, 10);
@@ -89,7 +114,7 @@ export default function Hasil() {
     return (
       <div className="page">
         <div className="container">
-          <Stepper activeStep={3} />
+          <Stepper activeStep={2} />
           <div className="loading">
             <div className="spinner"></div> Menghitung kesesuaian motor dengan preferensi Anda...
           </div>
@@ -101,13 +126,15 @@ export default function Hasil() {
   return (
     <div className="page">
       <div className="container">
-        <Stepper activeStep={3} />
+        <Stepper activeStep={2} />
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24, flexWrap: 'wrap', gap: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
           <div>
-            <h1 className="page-judul" style={{ marginBottom: 4 }}>Rekomendasi Motor Bekas Terbaik</h1>
+            <h1 className="page-judul" style={{ marginBottom: 4 }}>
+              Rekomendasi Motor Bekas Terbaik {namaPengguna ? `untuk ${namaPengguna}` : ''}
+            </h1>
             <p className="page-subjudul" style={{ marginBottom: 0 }}>
-              Ditemukan {totalKandidat} motor yang sesuai dengan preferensi dan filter Anda
+              Ditemukan {totalKandidat} motor yang sesuai dengan preferensi kuesioner dan kriteria filter Anda
             </p>
           </div>
 
@@ -138,14 +165,99 @@ export default function Hasil() {
           </div>
         </div>
 
+        {/* PANEL FILTER DROPDOWN INTERAKTIF */}
+        <div className="card" style={{ marginBottom: 24, padding: '16px 20px', background: 'var(--putih)', border: '1px solid var(--border-light)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+            <span style={{ fontWeight: 700, fontSize: 15, color: 'var(--primer)', display: 'flex', alignItems: 'center', gap: 6 }}>
+              🔍 Filter Spesifikasi Motor
+            </span>
+            {Object.keys(filter).length > 0 && (
+              <button
+                onClick={handleResetFilter}
+                className="btn btn-sm btn-sekunder"
+                style={{ fontSize: 12, padding: '4px 10px' }}
+              >
+                ↺ Reset Semua Filter
+              </button>
+            )}
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+            <div>
+              <label className="form-label" style={{ fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Harga Maksimum:</label>
+              <select
+                className="form-select"
+                value={filter.harga_max || ''}
+                onChange={(e) => handleFilterChange('harga_max', e.target.value)}
+                style={{ padding: '8px 12px', fontSize: 14 }}
+              >
+                <option value="">Semua Budget</option>
+                <option value="10000000">≤ Rp 10 Juta</option>
+                <option value="15000000">≤ Rp 15 Juta</option>
+                <option value="20000000">≤ Rp 20 Juta</option>
+                <option value="25000000">≤ Rp 25 Juta</option>
+                <option value="35000000">≤ Rp 35 Juta</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label" style={{ fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Tahun Minimum:</label>
+              <select
+                className="form-select"
+                value={filter.tahun_min || ''}
+                onChange={(e) => handleFilterChange('tahun_min', e.target.value)}
+                style={{ padding: '8px 12px', fontSize: 14 }}
+              >
+                <option value="">Semua Tahun</option>
+                <option value="2024">≥ 2024</option>
+                <option value="2023">≥ 2023</option>
+                <option value="2022">≥ 2022</option>
+                <option value="2020">≥ 2020</option>
+                <option value="2018">≥ 2018</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label" style={{ fontSize: 12, marginBottom: 4, fontWeight: 600 }}>KM Maksimum:</label>
+              <select
+                className="form-select"
+                value={filter.km_max || ''}
+                onChange={(e) => handleFilterChange('km_max', e.target.value)}
+                style={{ padding: '8px 12px', fontSize: 14 }}
+              >
+                <option value="">Semua Jarak Tempuh</option>
+                <option value="10000">≤ 10.000 km</option>
+                <option value="20000">≤ 20.000 km</option>
+                <option value="30000">≤ 30.000 km</option>
+                <option value="50000">≤ 50.000 km</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="form-label" style={{ fontSize: 12, marginBottom: 4, fontWeight: 600 }}>Kapasitas Mesin (CC):</label>
+              <select
+                className="form-select"
+                value={filter.cc_max || ''}
+                onChange={(e) => handleFilterChange('cc_max', e.target.value)}
+                style={{ padding: '8px 12px', fontSize: 14 }}
+              >
+                <option value="">Semua Kapasitas</option>
+                <option value="115">≤ 115 CC</option>
+                <option value="125">≤ 125 CC</option>
+                <option value="160">≤ 160 CC</option>
+                <option value="250">≤ 250 CC</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
         {error && <div className="pesan pesan-error" style={{ marginBottom: 16 }}>{error}</div>}
 
         {hasil.length === 0 && !loading ? (
           <div className="kosong card">
             <h3>Tidak ada motor yang sesuai</h3>
-            <p>Kriteria filter Anda terlalu ketat. Coba longgarkan batasan harga, kilometer, atau tahun.</p>
-            <button className="btn btn-primer" onClick={() => navigate('/filter')} style={{ marginTop: 16 }}>
-              ← Ubah Filter Pencarian
+            <p>Kombinasi filter terlalu ketat. Coba pilih "Semua" pada filter di atas untuk melihat kandidat motor.</p>
+            <button className="btn btn-primer" onClick={handleResetFilter} style={{ marginTop: 16 }}>
+              ↺ Reset Semua Filter
             </button>
           </div>
         ) : (
@@ -165,9 +277,9 @@ export default function Hasil() {
               <TabelPeringkat hasil={hasil} />
             )}
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 32 }}>
-              <button className="btn btn-sekunder" onClick={() => navigate('/filter')}>
-                ← Sesuaikan Filter
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 32, flexWrap: 'wrap', gap: 12 }}>
+              <button className="btn btn-primer" onClick={() => navigate('/tahapan')}>
+                📊 Lihat Tahapan Perhitungan
               </button>
               <button className="btn btn-sekunder" onClick={() => navigate('/kuesioner')}>
                 ↺ Atur Ulang Prioritas

@@ -10,14 +10,36 @@ const router = Router();
 router.post('/', async (req, res) => {
   try {
     const sesiId = crypto.randomUUID();
+    const { nama_pengguna } = req.body || {};
     await pool.query(
-      'INSERT INTO sesi_kuesioner (id, status, putaran_ulang) VALUES (?, ?, ?)',
-      [sesiId, 'berjalan', 0]
+      'INSERT INTO sesi_kuesioner (id, nama_pengguna, status, putaran_ulang) VALUES (?, ?, ?, ?)',
+      [sesiId, nama_pengguna || null, 'berjalan', 0]
     );
-    res.status(201).json({ sesi_id: sesiId, status: 'berjalan' });
+    res.status(201).json({ sesi_id: sesiId, nama_pengguna: nama_pengguna || null, status: 'berjalan' });
   } catch (err) {
     console.error('Create sesi error:', err);
     res.status(500).json({ error: { kode: 'SERVER_ERROR', pesan: 'Gagal membuat sesi' } });
+  }
+});
+
+// GET /api/sesi/riwayat — 5 sesi terakhir yang telah selesai
+router.get('/riwayat', async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      `SELECT s.id, s.nama_pengguna, s.status, s.cr, s.dibuat_pada, s.diperbarui_pada,
+              m.id AS top_motor_id, m.merek AS top_motor_merek, m.model AS top_motor_model,
+              m.tahun AS top_motor_tahun, m.harga AS top_motor_harga, hw.nilai_v AS top_motor_nilai_v
+       FROM sesi_kuesioner s
+       LEFT JOIN hasil_wp hw ON s.id = hw.sesi_id AND hw.peringkat = 1
+       LEFT JOIN motor m ON hw.motor_id = m.id
+       WHERE s.status IN ('konsisten', 'tidak_konsisten_dilanjutkan')
+       ORDER BY s.diperbarui_pada DESC
+       LIMIT 5`
+    );
+    res.json({ riwayat: rows });
+  } catch (err) {
+    console.error('Get riwayat error:', err);
+    res.status(500).json({ error: { kode: 'SERVER_ERROR', pesan: 'Gagal mengambil riwayat sesi' } });
   }
 });
 
@@ -25,7 +47,7 @@ router.post('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
   try {
     const [sesi] = await pool.query(
-      'SELECT id, status, putaran_ulang, cr FROM sesi_kuesioner WHERE id = ?',
+      'SELECT id, nama_pengguna, status, putaran_ulang, cr FROM sesi_kuesioner WHERE id = ?',
       [req.params.id]
     );
     if (sesi.length === 0) {
@@ -40,6 +62,7 @@ router.get('/:id', async (req, res) => {
     const s = sesi[0];
     res.json({
       sesi_id: s.id,
+      nama_pengguna: s.nama_pengguna,
       status: s.status,
       putaran_ulang: s.putaran_ulang,
       cr: s.cr ? parseFloat(s.cr) : null,
@@ -65,7 +88,10 @@ router.put('/:id/jawaban', async (req, res) => {
       return res.status(404).json({ error: { kode: 'SESI_TIDAK_DITEMUKAN', pesan: 'Sesi tidak ditemukan' } });
     }
 
-    const { jawaban: jawabanInput } = req.body;
+    const { jawaban: jawabanInput, nama_pengguna } = req.body;
+    if (nama_pengguna) {
+      await pool.query('UPDATE sesi_kuesioner SET nama_pengguna = ? WHERE id = ?', [nama_pengguna.trim(), sesiId]);
+    }
     if (!Array.isArray(jawabanInput) || jawabanInput.length === 0) {
       return res.status(400).json({ error: { kode: 'VALIDASI_GAGAL', pesan: 'jawaban harus berupa array yang tidak kosong' } });
     }
@@ -164,63 +190,48 @@ router.put('/:id/jawaban', async (req, res) => {
       });
     }
 
-    // CR > 0.1
-    const currentPutaran = sesi[0].putaran_ulang;
-    if (currentPutaran < 2) {
-      // Masih bisa ulang
-      const newPutaran = currentPutaran + 1;
-      await pool.query(
-        'UPDATE sesi_kuesioner SET putaran_ulang = ?, status = ? WHERE id = ?',
-        [newPutaran, 'berjalan', sesiId]
-      );
-
-      // Cari pertanyaan yang bermasalah
-      const pasanganBermasalah = hasilAHP.pasanganBermasalah;
-      const pertanyaanBermasalah = [];
-
-      for (const p of pasanganBermasalah) {
-        const kiriId = p.i + 1;
-        const kananId = p.j + 1;
-
-        const [pertanyaan] = await pool.query(
-          'SELECT id, teks FROM pertanyaan WHERE kriteria_kiri_id = ? AND kriteria_kanan_id = ?',
-          [kiriId, kananId]
-        );
-
-        if (pertanyaan.length > 0) {
-          const jawSaatIni = semuaJawaban.find(
-            (j) => j.kriteria_kiri_id === kiriId && j.kriteria_kanan_id === kananId
-          );
-
-          pertanyaanBermasalah.push({
-            pertanyaan_id: pertanyaan[0].id,
-            teks: pertanyaan[0].teks,
-            jawaban_saat_ini: jawSaatIni
-              ? { arah: jawSaatIni.arah, tingkat: jawSaatIni.tingkat }
-              : null,
-            saran: p.saran,
-          });
-        }
-      }
-
-      return res.json({
-        status: 'perlu_ulang',
-        cr: hasilAHP.cr,
-        putaran_ulang: newPutaran,
-        pasangan_bermasalah: pertanyaanBermasalah,
-      });
-    }
-
-    // Sudah 2 putaran, tetap tidak konsisten
+    // CR > 0.1: Selalu minta pengguna menyesuaikan perbandingan sampai konsisten
+    const currentPutaran = sesi[0].putaran_ulang || 0;
+    const newPutaran = currentPutaran + 1;
     await pool.query(
-      'UPDATE sesi_kuesioner SET status = ?, putaran_ulang = ? WHERE id = ?',
-      ['tidak_konsisten_dilanjutkan', 2, sesiId]
+      'UPDATE sesi_kuesioner SET putaran_ulang = ?, status = ? WHERE id = ?',
+      [newPutaran, 'berjalan', sesiId]
     );
 
+    // Cari seluruh pertanyaan yang tidak konsisten
+    const pasanganBermasalah = hasilAHP.pasanganBermasalah;
+    const pertanyaanBermasalah = [];
+
+    for (const p of pasanganBermasalah) {
+      const kiriId = p.i + 1;
+      const kananId = p.j + 1;
+
+      const [pertanyaan] = await pool.query(
+        'SELECT id, teks FROM pertanyaan WHERE kriteria_kiri_id = ? AND kriteria_kanan_id = ?',
+        [kiriId, kananId]
+      );
+
+      if (pertanyaan.length > 0) {
+        const jawSaatIni = semuaJawaban.find(
+          (j) => j.kriteria_kiri_id === kiriId && j.kriteria_kanan_id === kananId
+        );
+
+        pertanyaanBermasalah.push({
+          pertanyaan_id: pertanyaan[0].id,
+          teks: pertanyaan[0].teks,
+          jawaban_saat_ini: jawSaatIni
+            ? { arah: jawSaatIni.arah, tingkat: jawSaatIni.tingkat }
+            : null,
+          saran: p.saran,
+        });
+      }
+    }
+
     return res.json({
-      status: 'tidak_konsisten',
+      status: 'perlu_ulang',
       cr: hasilAHP.cr,
-      putaran_ulang: 2,
+      putaran_ulang: newPutaran,
+      pasangan_bermasalah: pertanyaanBermasalah,
     });
   } catch (err) {
     console.error('Put jawaban error:', err);

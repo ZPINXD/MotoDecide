@@ -8,18 +8,6 @@ import SkalaPilihan from './SkalaPilihan.jsx';
  *   onChange: (pertanyaan_id, val) => void
  */
 export default function PasanganBermasalah({ pasangan, jawaban, onChange }) {
-  // Terapkan semua saran sekaligus
-  const terapkanSemuaSaran = () => {
-    pasangan.forEach((p) => {
-      if (p.saran) {
-        onChange(p.pertanyaan_id, {
-          arah: p.saran.arah,
-          tingkat: p.saran.tingkat,
-        });
-      }
-    });
-  };
-
   const getTeksSaran = (p) => {
     if (!p.saran) return null;
     const { arah, tingkat } = p.saran;
@@ -45,32 +33,14 @@ export default function PasanganBermasalah({ pasangan, jawaban, onChange }) {
   return (
     <div>
       <div className="pesan pesan-peringatan" style={{ marginBottom: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-          <div>
-            <strong>⚠️ Terdeteksi Pilihan yang Bertolak Belakang</strong>
-            <p style={{ fontSize: 14, marginTop: 4, marginBottom: 0 }}>
-              Sistem menemukan beberapa perbandingan yang kontradiktif. Anda bisa mengikuti petunjuk logis di bawah atau langsung klik tombol bantu otomatis.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="btn btn-sm btn-primer"
-            onClick={terapkanSemuaSaran}
-            style={{ boxShadow: '0 2px 8px rgba(24, 188, 156, 0.3)' }}
-          >
-            ✨ Bantu Sesuaikan Semua Otomatis
-          </button>
-        </div>
+        <strong>⚠️ Terdeteksi Pilihan yang Bertolak Belakang</strong>
+        <p style={{ fontSize: 14, marginTop: 4, marginBottom: 0 }}>
+          Sistem menemukan beberapa perbandingan yang kontradiktif. Silakan gunakan petunjuk logis di bawah untuk mempertimbangkan kembali dan menyesuaikan pilihan perbandingan Anda.
+        </p>
       </div>
 
       {pasangan.map((p, idx) => {
         const saran = p.saran;
-        const currentJawaban = jawaban[p.pertanyaan_id];
-        const isSaranSelected =
-          saran &&
-          currentJawaban &&
-          currentJawaban.arah === saran.arah &&
-          currentJawaban.tingkat === saran.tingkat;
 
         return (
           <div key={p.pertanyaan_id} className="card" style={{ marginBottom: 20 }}>
@@ -92,35 +62,16 @@ export default function PasanganBermasalah({ pasangan, jawaban, onChange }) {
             {saran && (
               <div
                 style={{
-                  background: isSaranSelected ? '#f0fdf4' : '#eff6ff',
-                  border: `1px solid ${isSaranSelected ? '#86efac' : '#bfdbfe'}`,
+                  background: '#eff6ff',
+                  border: '1px solid #bfdbfe',
                   borderRadius: 'var(--radius)',
-                  padding: '12px 16px',
+                  padding: '10px 14px',
                   marginBottom: 16,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                  gap: 10,
+                  fontSize: 14,
+                  color: '#1e40af',
                 }}
               >
-                <div style={{ fontSize: 14, color: isSaranSelected ? '#166534' : '#1e40af' }}>
-                  <strong>💡 Petunjuk Logis:</strong> {getTeksSaran(p)}
-                </div>
-                {!isSaranSelected ? (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-sekunder"
-                    onClick={() => onChange(p.pertanyaan_id, { arah: saran.arah, tingkat: saran.tingkat })}
-                    style={{ fontSize: 12, padding: '4px 10px' }}
-                  >
-                    ✨ Pilih Sesuai Petunjuk
-                  </button>
-                ) : (
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#16a34a' }}>
-                    ✓ Rekomendasi Terpilih
-                  </span>
-                )}
+                <strong>💡 Petunjuk Logis:</strong> {getTeksSaran(p)}
               </div>
             )}
 

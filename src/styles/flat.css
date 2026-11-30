@@ -1,5 +1,5 @@
 /* =========================================================
-   Flat UI Modern & Responsive CSS — SPK Motor Bekas
+   Flat UI Modern & Responsive CSS — MotoDecide
    ========================================================= */
 
 :root {
@@ -903,3 +903,95 @@ html, body {
     font-size: 11px;
   }
 }
+
+/* =========================================================
+   TAHAPAN PERHITUNGAN & MATRIKS STYLES
+   ========================================================= */
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin-bottom: 20px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-light);
+  background: var(--putih);
+}
+
+.table-responsive .tabel {
+  margin-bottom: 0;
+  border: none;
+  min-width: 600px;
+}
+
+.cell-diagonal {
+  background-color: #f8fafc !important;
+  font-weight: 700;
+  color: var(--teks-sekunder);
+  text-align: center;
+}
+
+.cell-input {
+  background-color: #eff6ff !important;
+  font-weight: 700;
+  color: #1d4ed8;
+  text-align: center;
+}
+
+.cell-kebalikan {
+  background-color: #fefce8 !important;
+  color: #a16207;
+  text-align: center;
+  font-style: italic;
+}
+
+.tahap-section {
+  margin-bottom: 36px;
+}
+
+.tahap-header {
+  margin-bottom: 14px;
+}
+
+.tahap-title {
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--primer);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.tahap-desc {
+  font-size: 14px;
+  color: var(--teks-sekunder);
+  margin-bottom: 0;
+}
+
+.badge-naik {
+  background: #dcfce7;
+  color: #15803d;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.badge-turun {
+  background: #fee2e2;
+  color: #b91c1c;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.badge-tetap {
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+

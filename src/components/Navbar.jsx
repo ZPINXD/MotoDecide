@@ -5,7 +5,7 @@ export default function Navbar() {
     <nav className="navbar">
       <div className="container">
         <NavLink to="/" className="navbar-brand">
-          🏍️ SPK Motor Bekas
+          🏍️ MotoDecide
         </NavLink>
         <ul className="navbar-nav">
           <li>

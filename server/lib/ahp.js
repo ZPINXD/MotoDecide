@@ -117,10 +117,10 @@ function cariSkalaTerdekat(val) {
 }
 
 /**
- * Cari pasangan yang paling bertentangan (error terbesar) beserta rekomendasi logisnya.
- * Mengembalikan array { i, j, err, saran } diurutkan dari err terbesar, maksimal `maks` buah.
+ * Cari pasangan yang tidak konsisten beserta rekomendasi logisnya.
+ * Mengembalikan seluruh pasangan yang terdeteksi tidak konsisten (tanpa dibatasi 3 soal).
  */
-export function cariPasanganBermasalah(matriks, bobot, maks = 3) {
+export function cariPasanganBermasalah(matriks, bobot) {
   const errors = [];
 
   for (let i = 0; i < N; i++) {
@@ -159,7 +159,144 @@ export function cariPasanganBermasalah(matriks, bobot, maks = 3) {
   // Urutkan dari error terbesar
   errors.sort((a, b) => b.err - a.err);
 
-  return errors.slice(0, maks);
+  // Ambil semua pasangan yang tidak konsisten (err signifikan >= 0.35 atau di atas rata-rata)
+  const avgErr = errors.reduce((acc, e) => acc + e.err, 0) / errors.length;
+  const tidakKonsisten = errors.filter((e) => e.err >= 0.35 || e.err >= avgErr);
+
+  return tidakKonsisten.length > 0 ? tidakKonsisten : errors.slice(0, 1);
+}
+
+/**
+ * Proses AHP lengkap dan detail: untuk menampilkan Tahap 1, 2, dan 3 secara transparan.
+ */
+export function hitungAHPDetail(jawaban) {
+  // Matriks numerik 7x7
+  const m = Array.from({ length: N }, () => Array(N).fill(1));
+  
+  // Matriks metadata tampilan untuk Tahap 1
+  const detailMatriks = Array.from({ length: N }, () =>
+    Array.from({ length: N }, () => ({
+      nilai: 1,
+      teks: '1',
+      tipe: 'diagonal',
+      isInput: false,
+    }))
+  );
+
+  for (let i = 0; i < N; i++) {
+    detailMatriks[i][i] = {
+      nilai: 1,
+      teks: '1',
+      tipe: 'diagonal',
+      isInput: false,
+    };
+  }
+
+  for (const j of jawaban) {
+    const i = j.kriteria_kiri_id - 1;
+    const k = j.kriteria_kanan_id - 1;
+
+    let nilai;
+    let teksIK;
+    let teksKI;
+    let tipeIK;
+    let tipeKI;
+
+    if (j.arah === 'sama') {
+      nilai = 1;
+      teksIK = '1';
+      teksKI = '1';
+      tipeIK = 'input';
+      tipeKI = 'kebalikan';
+    } else if (j.arah === 'kiri') {
+      nilai = j.tingkat;
+      teksIK = String(j.tingkat);
+      teksKI = `1/${j.tingkat}`;
+      tipeIK = 'input';
+      tipeKI = 'kebalikan';
+    } else {
+      // arah === 'kanan'
+      nilai = 1 / j.tingkat;
+      teksIK = `1/${j.tingkat}`;
+      teksKI = String(j.tingkat);
+      tipeIK = 'input';
+      tipeKI = 'kebalikan';
+    }
+
+    m[i][k] = nilai;
+    m[k][i] = 1 / nilai;
+
+    detailMatriks[i][k] = {
+      nilai,
+      teks: teksIK,
+      tipe: tipeIK,
+      isInput: true,
+    };
+    detailMatriks[k][i] = {
+      nilai: 1 / nilai,
+      teks: teksKI,
+      tipe: tipeKI,
+      isInput: false,
+    };
+  }
+
+  // Tahap 2: Jumlah Kolom, Normalisasi, & Bobot
+  const colSum = Array(N).fill(0);
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      colSum[j] += m[i][j];
+    }
+  }
+
+  const norm = Array.from({ length: N }, () => Array(N).fill(0));
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      norm[i][j] = m[i][j] / colSum[j];
+    }
+  }
+
+  const bobot = Array(N).fill(0);
+  for (let i = 0; i < N; i++) {
+    let sum = 0;
+    for (let j = 0; j < N; j++) {
+      sum += norm[i][j];
+    }
+    bobot[i] = sum / N;
+  }
+  const totalBobot = bobot.reduce((a, b) => a + b, 0);
+
+  // Tahap 3: WS, CV, λmaks, CI, RI, CR
+  const ws = Array(N).fill(0);
+  for (let i = 0; i < N; i++) {
+    for (let j = 0; j < N; j++) {
+      ws[i] += m[i][j] * bobot[j];
+    }
+  }
+
+  const cv = Array(N).fill(0);
+  for (let i = 0; i < N; i++) {
+    cv[i] = ws[i] / bobot[i];
+  }
+
+  const lambdaMaks = cv.reduce((a, b) => a + b, 0) / N;
+  const ci = (lambdaMaks - N) / (N - 1);
+  const cr = ci / RI;
+
+  return {
+    matriks: m,
+    detailMatriks,
+    colSum,
+    norm,
+    bobot,
+    totalBobot,
+    ws,
+    cv,
+    lambdaMaks,
+    ci,
+    ri: RI,
+    cr,
+    konsisten: cr <= BATAS_CR,
+  };
 }
 
 /**
@@ -169,7 +306,7 @@ export function prosesAHP(jawaban) {
   const matriks = bangunMatriks(jawaban);
   const bobot = hitungBobot(matriks);
   const { lambdaMaks, ci, cr, konsisten } = hitungKonsistensi(matriks, bobot);
-  const pasanganBermasalah = konsisten ? [] : cariPasanganBermasalah(matriks, bobot, 3);
+  const pasanganBermasalah = konsisten ? [] : cariPasanganBermasalah(matriks, bobot);
 
   return {
     matriks,
