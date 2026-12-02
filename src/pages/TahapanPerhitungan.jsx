@@ -376,7 +376,7 @@ export default function TahapanPerhitungan() {
                   <th style={{ textAlign: 'center' }}>Mesin</th>
                   <th style={{ textAlign: 'center' }}>Body</th>
                   <th style={{ textAlign: 'center' }}>Dokumen</th>
-                  <th style={{ textAlign: 'right', background: '#f1f5f9', fontWeight: 800 }}>Nilai S_i</th>
+                  <th style={{ textAlign: 'right', background: '#f1f5f9', color: 'var(--primer)', fontWeight: 800 }}>Nilai S_i</th>
                   <th style={{ textAlign: 'right', background: 'var(--primer)', color: 'var(--putih)', fontWeight: 800 }}>Nilai V_i</th>
                 </tr>
               </thead>
@@ -490,10 +490,10 @@ export default function TahapanPerhitungan() {
 
           <div style={{ background: '#f8fafc', border: '1px solid var(--border-light)', borderRadius: 'var(--radius)', padding: 18 }}>
             <div style={{ fontFamily: 'var(--mono)', fontSize: 15, fontWeight: 700, color: 'var(--primer)', marginBottom: 8 }}>
-              Kontribusi_ij = pangkat_j × ln(nilai_ij)
+              Kontribusi_ij = pangkat_j × (ln(nilai_ij) − rata_rata_ln_j)
             </div>
             <p style={{ fontSize: 14, color: 'var(--teks-sekunder)', marginBottom: 0, lineHeight: 1.6 }}>
-              Formula ini menunjukkan seberapa kuat masing-masing kriteria (positif untuk benefit, negatif untuk cost) mempengaruhi akumulasi nilai logaritma preferensi motor. Visualisasi diagram batang kontribusi per kriteria untuk tiap motor dapat Anda telusuri langsung pada halaman <strong>Detail Motor</strong> masing-masing.
+              Formula ini mengukur keunggulan atau kelemahan relatif tiap kriteria terhadap rata-rata kandidat (bebas satuan). Nilai positif (hijau) berarti kriteria tersebut mendorong peringkat motor naik dibanding rata-rata, sedangkan nilai negatif (merah) menahannya turun. Visualisasi diagram batang kontribusi per kriteria dapat dilihat di halaman <strong>Detail Motor</strong>.
             </p>
           </div>
         </section>

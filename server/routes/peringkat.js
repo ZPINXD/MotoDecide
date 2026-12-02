@@ -51,7 +51,8 @@ router.post('/sesi/:id/peringkat', async (req, res) => {
     const tahunMin = tahun_min != null ? parseInt(tahun_min, 10) : null;
     const kmMax = km_max != null ? parseInt(km_max, 10) : null;
     const ccMax = cc_max != null ? parseInt(cc_max, 10) : null;
-    const jml = Math.min(Math.max(parseInt(jumlah, 10) || 10, 1), 20);
+    const parsedJumlah = parseInt(jumlah, 10);
+    const jml = parsedJumlah === 0 ? Infinity : Math.max(parsedJumlah || 10, 1);
 
     const [motorRows] = await pool.query(
       `SELECT * FROM motor
@@ -68,6 +69,7 @@ router.post('/sesi/:id/peringkat', async (req, res) => {
 
     // Hitung WP
     const hasilWP = hitungWP(motorRows, pangkat);
+    const maxV = hasilWP[0]?.nilaiV || 1;
 
     // Ambil top N
     const topN = hasilWP.slice(0, jml);
@@ -113,6 +115,7 @@ router.post('/sesi/:id/peringkat', async (req, res) => {
           tautan_iklan: h.motor.tautan_iklan,
         },
         nilai_v: h.nilaiV,
+        persentase_kesesuaian: maxV > 0 ? (h.nilaiV / maxV) * 100 : 0,
         kontribusi: h.kontribusi,
       });
     }

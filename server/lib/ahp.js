@@ -100,12 +100,13 @@ export function hitungKonsistensi(matriks, bobot) {
 }
 
 /**
- * Cari skala Saaty (1, 3, 5, 7, 9) yang paling dekat dengan nilai rasio
+ * Cari skala Saaty berarah (3, 5, 7, 9) yang paling dekat dengan nilai rasio.
+ * Skala 1 hanya dipakai untuk kondisi seimbang ('sama').
  */
 function cariSkalaTerdekat(val) {
-  const skala = [1, 3, 5, 7, 9];
-  let terdekat = 1;
-  let minDiff = Math.abs(val - 1);
+  const skala = [3, 5, 7, 9];
+  let terdekat = 3;
+  let minDiff = Math.abs(val - 3);
   for (const s of skala) {
     const diff = Math.abs(val - s);
     if (diff < minDiff) {

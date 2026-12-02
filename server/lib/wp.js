@@ -19,17 +19,22 @@ export function hitungPangkat(bobot) {
 export function hitungWP(motor, pangkat) {
   if (motor.length === 0) return [];
 
-  // Hitung ln(S) untuk setiap motor
+  // Hitung rata-rata ln(nilai) tiap kriteria agar kontribusi bebas satuan (relatif terhadap rata-rata kandidat)
+  const avgLn = KOLOM_MOTOR.map((kolom) => {
+    const sumLn = motor.reduce((acc, m) => acc + Math.log(Number(m[kolom])), 0);
+    return sumLn / motor.length;
+  });
+
+  // Hitung ln(S) dan kontribusi relatif untuk setiap motor
   const hasilLnS = motor.map((m) => {
     const kontribusi = {};
     let lnS = 0;
 
     for (let j = 0; j < KOLOM_MOTOR.length; j++) {
       const kolom = KOLOM_MOTOR[j];
-      const nilai = Number(m[kolom]);
-      const k = pangkat[j] * Math.log(nilai);
-      kontribusi[`C${j + 1}`] = k;
-      lnS += k;
+      const lnVal = Math.log(Number(m[kolom]));
+      lnS += pangkat[j] * lnVal;
+      kontribusi[`C${j + 1}`] = pangkat[j] * (lnVal - avgLn[j]);
     }
 
     return { motor: m, lnS, kontribusi };

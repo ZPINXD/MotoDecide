@@ -11,7 +11,7 @@ export default function PasanganBermasalah({ pasangan, jawaban, onChange }) {
   const getTeksSaran = (p) => {
     if (!p.saran) return null;
     const { arah, tingkat } = p.saran;
-    if (arah === 'sama') {
+    if (arah === 'sama' || tingkat === 1) {
       return (
         <span>
           Pilihan yang logis: <strong>Sama Penting (Skala 1)</strong> karena prioritas kedua kriteria relatif seimbang dari jawaban Anda yang lain.

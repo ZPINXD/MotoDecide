@@ -32,7 +32,7 @@ export default function DetailMotor() {
 
       const storedPersentase = sessionStorage.getItem('persentase_' + id);
       if (storedPersentase) setPersentase(storedPersentase);
-    } catch {}
+    } catch { }
   }, [id]);
 
   const loadMotor = async () => {
@@ -182,22 +182,23 @@ export default function DetailMotor() {
           <div className="card" style={{ marginTop: 24 }}>
             <h3 className="card-judul">📊 Analisis Kontribusi Kriteria (Weighted Product)</h3>
             <p style={{ fontSize: 14, color: 'var(--teks-sekunder)', marginBottom: 16 }}>
-              Kontribusi kriteria terhadap skor preferensi motor ini dihitung dengan formula: <strong>kontribusi = pangkat × ln(nilai)</strong>. Nilai positif memperkuat rekomendasi (benefit) dan nilai negatif merupakan penalti (cost).
+              Kontribusi relatif tiap kriteria dibanding rata-rata motor kandidat (bebas satuan, sudah memperhitungkan bobot AHP). <strong style={{ color: 'var(--aksen)' }}>Bar hijau (+)</strong> berarti kriteria ini mengungguli rata-rata dan mendorong peringkat naik; <strong>bar merah (−)</strong> berarti tertinggal dari rata-rata.
             </p>
             {Object.entries(kontribusi).map(([kode, nilai]) => {
               const maxAbs = Math.max(...Object.values(kontribusi).map(Math.abs));
               const pct = maxAbs > 0 ? (Math.abs(nilai) / maxAbs) * 100 : 0;
+              const angka = Number(nilai);
               return (
                 <div key={kode} className="kontribusi-bar">
                   <span className="kontribusi-label">{KRITERIA_LABEL[kode] || kode}</span>
                   <div className="kontribusi-track">
                     <div
-                      className={`kontribusi-fill ${nilai >= 0 ? 'positif' : 'negatif'}`}
+                      className={`kontribusi-fill ${angka >= 0 ? 'positif' : 'negatif'}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
                   <span className="kontribusi-value" style={{ width: 85, fontSize: 13 }}>
-                    {Number(nilai).toFixed(6)}
+                    {angka > 0 ? '+' : ''}{angka.toFixed(4)}
                   </span>
                 </div>
               );

@@ -60,12 +60,13 @@ export default function Hasil() {
         const rawHasil = data.hasil || [];
         const maxV = rawHasil[0]?.nilai_v || 1;
 
-        // Konversi nilai V ke persentase kesesuaian pengguna (top rank ~98%)
+        // Gunakan rumus yang sama dengan halaman Tahapan: (V_i / V_maks) × 100%
         const formattedHasil = rawHasil.map((h) => {
-          const persentase = Math.min(99, Math.max(40, Math.round((h.nilai_v / maxV) * 98)));
+          const nilaiPersentase =
+            h.persentase_kesesuaian ?? (maxV > 0 ? (h.nilai_v / maxV) * 100 : 0);
           return {
             ...h,
-            persentase,
+            persentase: nilaiPersentase.toFixed(2),
           };
         });
 
@@ -160,6 +161,8 @@ export default function Hasil() {
                 <option value={5}>5 Motor</option>
                 <option value={10}>10 Motor</option>
                 <option value={20}>20 Motor</option>
+                <option value={30}>30 Motor</option>
+                <option value={0}>Semua Motor</option>
               </select>
             </div>
           </div>
