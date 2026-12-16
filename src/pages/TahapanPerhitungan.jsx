@@ -12,7 +12,7 @@ export default function TahapanPerhitungan() {
 
   // State untuk Tahap 8 (Analisis Sensitivitas)
   const [kriteriaTerpilih, setKriteriaTerpilih] = useState('C1');
-  const [bobotInput, setBobotInput] = useState(0.40);
+  const [bobotInput, setBobotInput] = useState('0.40');
   const [hasilSensitivitas, setHasilSensitivitas] = useState(null);
   const [loadingSensitivitas, setLoadingSensitivitas] = useState(false);
   const [errorSensitivitas, setErrorSensitivitas] = useState(null);
@@ -34,7 +34,7 @@ export default function TahapanPerhitungan() {
         if (res.tahap4?.kriteria?.length > 0) {
           const firstKrit = res.tahap4.kriteria[0];
           setKriteriaTerpilih(firstKrit.kode);
-          setBobotInput(parseFloat(firstKrit.bobot.toFixed(2)));
+          setBobotInput(Number(firstKrit.bobot.toFixed(4)).toString());
         }
       } catch (err) {
         if (err.kode === 'BELUM_KONSISTEN') {
@@ -53,13 +53,19 @@ export default function TahapanPerhitungan() {
   // Handler Analisis Sensitivitas
   const handleJalankanSensitivitas = async () => {
     if (!dataTahap) return;
+    const nilaiBobot = parseFloat(String(bobotInput).replace(',', '.'));
+    if (isNaN(nilaiBobot) || nilaiBobot <= 0 || nilaiBobot >= 1) {
+      setErrorSensitivitas('Bobot baru harus berupa angka lebih dari 0 dan kurang dari 1 (contoh: 0.074).');
+      return;
+    }
+
     setLoadingSensitivitas(true);
     setErrorSensitivitas(null);
     try {
       const filter = JSON.parse(sessionStorage.getItem('filter') || '{}');
       const res = await hitungSensitivitas(sesiId, {
         kriteria_kode: kriteriaTerpilih,
-        bobot_baru: parseFloat(bobotInput),
+        bobot_baru: nilaiBobot,
         ...filter,
       });
       setHasilSensitivitas(res);
@@ -524,7 +530,7 @@ export default function TahapanPerhitungan() {
                     const kode = e.target.value;
                     setKriteriaTerpilih(kode);
                     const k = tahap4.kriteria.find((item) => item.kode === kode);
-                    if (k) setBobotInput(parseFloat(k.bobot.toFixed(2)));
+                    if (k) setBobotInput(Number(k.bobot.toFixed(4)).toString());
                   }}
                 >
                   {tahap4.kriteria.map((k) => (
@@ -536,21 +542,52 @@ export default function TahapanPerhitungan() {
               </div>
 
               <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <label className="form-label" style={{ marginBottom: 0, fontWeight: 700 }}>Bobot Baru:</label>
-                  <span style={{ fontWeight: 800, color: 'var(--aksen)', fontFamily: 'var(--mono)' }}>
-                    {parseFloat(bobotInput).toFixed(2)}
-                  </span>
+                <label htmlFor="input-bobot-baru" className="form-label" style={{ fontWeight: 700 }}>
+                  Bobot Baru:
+                </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 42 }}>
+                  <input
+                    type="range"
+                    min="0.01"
+                    max="0.99"
+                    step="0.001"
+                    value={(() => {
+                      const num = parseFloat(String(bobotInput).replace(',', '.'));
+                      if (isNaN(num)) return 0.01;
+                      return Math.min(0.99, Math.max(0.01, num));
+                    })()}
+                    onChange={(e) => setBobotInput(e.target.value)}
+                    style={{ flex: 1, minWidth: 0, accentColor: 'var(--aksen)' }}
+                  />
+                  <input
+                    id="input-bobot-baru"
+                    type="text"
+                    inputMode="decimal"
+                    className="form-input"
+                    value={bobotInput}
+                    onChange={(e) => {
+                      const val = e.target.value.replace(',', '.');
+                      if (/^\d*\.?\d*$/.test(val)) {
+                        setBobotInput(val);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleJalankanSensitivitas();
+                    }}
+                    placeholder="0.074"
+                    aria-label="Input nilai bobot baru"
+                    style={{
+                      width: 82,
+                      flexShrink: 0,
+                      padding: '6px 8px',
+                      textAlign: 'center',
+                      fontSize: 14,
+                      fontWeight: 800,
+                      color: 'var(--aksen)',
+                      fontFamily: 'var(--mono)',
+                    }}
+                  />
                 </div>
-                <input
-                  type="range"
-                  min="0.05"
-                  max="0.90"
-                  step="0.01"
-                  value={bobotInput}
-                  onChange={(e) => setBobotInput(parseFloat(e.target.value))}
-                  style={{ width: '100%', accentColor: 'var(--aksen)' }}
-                />
               </div>
 
               <div>
